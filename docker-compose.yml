@@ -1,4 +1,5 @@
-version: '1'
+version: '3.8' # Cambio de version a 3.8 para compatibilidad.
+
 
 services:
   database:
@@ -8,18 +9,35 @@ services:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: password123
       POSTGRES_DB: main_db
+    networks:
+      - api-network
+    healthcheck: # Se agregó un healthcheck para asegurar que la base de datos esté lista antes de que otros servicios dependientes se inicien.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   api-service:
     image: node:18-alpine
     container_name: lappiz-api
     environment:
-      DB_HOST: 'localhost'
+      DB_HOST: 'database' # localhost no funciona en contenedores, se debe usar el nombre del servicio de la base de datos
       DB_PORT: 5432
-      target_output: 4500
+      target_output: 8080 # puerto de salida para el servidor HTTP
+      DB_USER: ${POSTGRES_USER} # Se utiliza interpolación de variables para mantener consistencia y seguridad en la configuración.
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: ${POSTGRES_DB}
+    depends_on:
+      database: 
+        condition: service_healthy # healthcheck para asegurar que la base de datos esté lista antes de iniciar el servicio API
+    networks:
+      - api-network
+      - nginx-network
     deploy:
       resources:
         limits:
-          memory: 5M
+          memory: 300M # Limite de memoria para el contenedor era muy bajo, se aumentó a 300M para evitar errores de memoria insuficiente.
     command: >
       node -e "
       const http = require('http');
@@ -44,7 +62,7 @@ services:
       });
       "
 
-  nginx-proxy:
+  nginx-proxy: 
     image: nginx:alpine
     container_name: lappiz-proxy
     ports:
@@ -52,4 +70,16 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - api-service
+      api-service: 
+        condition: service_healthy
+
+    networks:
+      - nginx-network
+
+networks: # Definición de redes para conectar los servicios de manera aislada y segura, evitando conflictos de puertos y asegurando la comunicación entre contenedores.
+  api-network:
+    driver: bridge
+    name: lappiz-network
+  nginx-network:
+    driver: bridge
+    name: lappiz-nginx-network
