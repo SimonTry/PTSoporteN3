@@ -30,3 +30,21 @@ docker-compose up -d
 
 #### Plus
 Agrega un healthcheck para que la API no se conecte a la base de datos sin que este servicio de Postgres esté listo.
+
+## Cambios realizados y justificación
+
+Se han realizaron ajustes en la configuración de contenedores para mejorar la estabilidad y la comunicación entre servicios. 
+
+- **Versión de Compose:** se usa `version: '3.8'` para compatibilidad con features como `deploy` y `healthcheck`.
+- **Healthcheck en `database`**: se añadió `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}` como comprobación. 
+
+    -  Justificación: garantiza que PostgreSQL esté listo antes de que servicios dependientes intenten conectar.
+- **Variables de entorno separadas en `api-service`** : `DB_HOST: 'database'`, `DB_PORT: 5432`, y mapeo de `DB_USER`, `DB_PASSWORD`, `DB_NAME` desde el servicio `database`. 
+
+    - Justificación: usar el nombre del servicio (`database`) permite resolución DNS interna y facilita el uso de las credenciales en `process.env` dentro de Node.
+
+- **Ajuste de recursos en `api-service`** : límite de memoria aumentado a `300M`. 
+    - Justificación: reduce fallos por OOM en procesos Node durante pruebas.
+- **Proxy Nginx** : Se modifico el puerto del api.
+- **Redes personalizadas** : `api-network` y `nginx-network` definen las redes de conexion entre contenedores donde el api-service hace de intermediario para evitarexponer la conexion a la db.
+
