@@ -30,3 +30,10 @@ docker-compose up -d
 
 #### Plus
 Agrega un healthcheck para que la API no se conecte a la base de datos sin que este servicio de Postgres esté listo.
+
+
+#### Solución aplicada
+1. Cambio 1: se realizó el cambio a database, debido a que localhost hace referencia hacia el mismo contenedor y debe apuntar al database (container de PostgreSQL)
+2. Cambio 2: se realizó el cambio de puerto hacia el 8080, debido a que nginx apuntaba a este
+3. Cambio 3: Al principio esto me generó incoveniente desplegando los servicios, se aumentó a +5M y luego a 64M, para permitir ejecutar la aplicación de nodejs
+4. Se implementó en el servicio database healthcheck para comprobar que la DB levante antes de iniciar la API

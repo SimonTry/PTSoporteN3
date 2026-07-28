@@ -8,18 +8,24 @@ services:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: password123
       POSTGRES_DB: main_db
+      healthcheck: # PLUS: Se añade healthcheck para asegurarnos que la db levante antes de iniciar la API
+      test: pg_isready -U admin -d main_db
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   api-service:
     image: node:18-alpine
     container_name: lappiz-api
     environment:
-      DB_HOST: 'localhost'
+      DB_HOST: 'database' # Cambio 1: se realizó el cambio a database, debido a que localhost hace referencia hacia el mismo contenedor y debe apuntar al database (container de PostgreSQL)
       DB_PORT: 5432
-      target_output: 4500
+      target_output: 8080 # Cambio 2: se realizó el cambio de puerto hacia el 8080, debido a que nginx apuntaba a este 
     deploy:
       resources:
         limits:
-          memory: 5M
+          memory: 64M # Cambio 3: Al principio esto me generó incoveniente desplegando los servicios, se aumentó a +5M y luego a 64M, para permitir ejecutar la aplicación de nodejs
     command: >
       node -e "
       const http = require('http');
